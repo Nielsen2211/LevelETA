@@ -5,6 +5,11 @@ local NAME = "LevelETA"
 local MAXLVL = 60
 local PATH = "Interface\\AddOns\\LevelETA\\"
 local TEX = PATH .. "Textures\\"
+-- the small round dots: drawn where they fall, not pulled onto whole pixels (that made 5 px dots oval)
+local function noSnap(t)
+  if t.SetSnapToPixelGrid then t:SetSnapToPixelGrid(false) end
+  if t.SetTexelSnappingBias then t:SetTexelSnappingBias(0) end
+end
 local LOGO = TEX .. "Logo"
 local F_SEMI = PATH .. "Fonts\\Inter-SemiBold.ttf"
 local F_BOLD = PATH .. "Fonts\\Inter-Bold.ttf"
@@ -62,7 +67,7 @@ local LOC = {
     xphShort = "XP/h", spent = "This level", left = "Next", questsShort = "Quests",
     repHr = "Rep/h", repSess = "Session", repHead = "Reputation", repNone = "Watch a faction to see it here",
     repHint = "Open your reputation window and tick Show as Experience Bar on a faction.",
-    repLeft = "Rep to next standing", repAt = "%s", repBar = "Reputation bar at level 60", goldBar = "Gold per hour (GoldETA)", goalBar = "Gold left to goal (GoldETA)", barAnim = "Animations",
+    repLeft = "Rep to next standing", repAt = "%s", repBar = "Reputation bar at level 60", goldBar = "Gold per hour (GoldETA)", goalBar = "Gold left to goal (GoldETA)", barAnim = "Animations", petBar = "Pet loyalty and XP (hunter)", petLoyalty = "Loyalty %d", petXP = "Pet XP", petLevel = "Pet level %d", petToNext = "%s XP to level %d",
     recap60 = "Level 60", showRecap = "Level 60 recap", maxHead = "At level 60", played60 = "Played to 60", slowest = "Slowest level", dh = "%dd %dh", reached = "Reached",
     buffWarn = "Warn when XP buffs run out", leftFmt = "%s left",
     warnSec = "Buff warnings", foodWarn = "Food buff, warn before", bagWarn = "Sleeping bag, warn before", secShort = "sec",
@@ -110,7 +115,7 @@ local LOC = {
     xphShort = "XP/t", spent = "Brugt", left = "Tilbage", questsShort = "Quests",
     repHr = "Rep/t", repSess = "Session", repHead = "Omdømme", repNone = "Følg en faction for at se den her",
     repHint = "Åbn dit omdømme-vindue og sæt flueben i Show as Experience Bar ved en faction.",
-    repLeft = "Rep til næste niveau", repAt = "%s", repBar = "Omdømme-bar på level 60", goldBar = "Guld i timen (GoldETA)", goalBar = "Guld til målet (GoldETA)", barAnim = "Animationer",
+    repLeft = "Rep til næste niveau", repAt = "%s", repBar = "Omdømme-bar på level 60", goldBar = "Guld i timen (GoldETA)", goalBar = "Guld til målet (GoldETA)", barAnim = "Animationer", petBar = "Pet loyalitet og XP (hunter)", petLoyalty = "Loyalitet %d", petXP = "Pet XP", petLevel = "Pet level %d", petToNext = "%s XP til level %d",
     recap60 = "Level 60", showRecap = "Level 60 recap", maxHead = "På level 60", played60 = "Spilletid til 60", slowest = "Langsomste level", dh = "%dd %dt", reached = "Nået",
     buffWarn = "Advar når XP-buffs løber ud", leftFmt = "%s tilbage",
     warnSec = "Buff-advarsler", foodWarn = "Food buff, advar før", bagWarn = "Sovepose, advar før", secShort = "sek",
@@ -1102,7 +1107,7 @@ pcall(function()
   local function masked(t) if mask and t.AddMaskTexture then t:AddMaskTexture(mask) end; return t end
   -- lys ved bjaelkens forkant, naar du faar XP
   local spark = masked(track:CreateTexture(nil, "OVERLAY", nil, 6))
-  spark:SetTexture(TEX .. "Dot"); spark:SetBlendMode("ADD"); spark:SetVertexColor(0.75, 0.9, 1); spark:SetSize(30, 22); spark:SetAlpha(0)
+  spark:SetTexture(TEX .. "Dot"); noSnap(spark); spark:SetBlendMode("ADD"); spark:SetVertexColor(0.75, 0.9, 1); spark:SetSize(30, 22); spark:SetAlpha(0)
   local sparkAG = ag(spark)
   if sparkAG then alpha(sparkAG, 0, 1, 0.12, nil, 1); alpha(sparkAG, 1, 0, 0.8, nil, 2) end
   -- guldglimt over hele bjaelken og et skinnende stroeg, naar du dinger
@@ -1111,7 +1116,7 @@ pcall(function()
   local flashAG = ag(flash)
   if flashAG then alpha(flashAG, 0, 0.55, 0.15, nil, 1); alpha(flashAG, 0.55, 0, 0.9, nil, 2) end
   local shine = masked(track:CreateTexture(nil, "OVERLAY", nil, 7))
-  shine:SetTexture(TEX .. "Dot"); shine:SetBlendMode("ADD"); shine:SetVertexColor(1, 0.95, 0.8); shine:SetSize(90, 26)
+  shine:SetTexture(TEX .. "Dot"); noSnap(shine); shine:SetBlendMode("ADD"); shine:SetVertexColor(1, 0.95, 0.8); shine:SetSize(90, 26)
   shine:SetPoint("CENTER", track, "LEFT", -45, 0); shine:SetAlpha(0)
   local shineAG, shineMove = ag(shine), nil
   if shineAG then
@@ -1168,7 +1173,7 @@ local STAT_Y = -49
 local stats = {}
 for i = 1, 5 do
   local c = {}
-  c.dot = bar:CreateTexture(nil, "ARTWORK"); c.dot:SetSize(5, 5); c.dot:SetTexture(TEX .. "Dot")
+  c.dot = bar:CreateTexture(nil, "ARTWORK"); c.dot:SetSize(5, 5); c.dot:SetTexture(TEX .. "Dot"); noSnap(c.dot)
   c.label = fs(bar, F_SEMI, 9.5); c.label:SetTextColor(0.55, 0.58, 0.64)
   c.value = fs(bar, F_BOLD, 11)
   stats[i] = c
@@ -1208,12 +1213,21 @@ local function layoutStats(items)
     else
       c.dot:Hide()
     end
-    c.label:SetPoint("LEFT", bar, "TOPLEFT", lx, STAT_Y); c.label:Show()
-    c.value:SetPoint("LEFT", c.label, "RIGHT", 4, 0); c.value:Show()
+    if i == #items and #items > 1 then
+      -- the last one sits against the right edge: it can never run out of the bar, whatever the widths
+      -- read while the fonts were still loading (just after login) or the bar's width a moment ago
+      c.value:SetPoint("RIGHT", bar, "TOPRIGHT", -12, STAT_Y); c.value:Show()
+      c.label:SetPoint("RIGHT", c.value, "LEFT", -4, 0); c.label:Show()
+      if it[6] then c.dot:ClearAllPoints(); c.dot:SetPoint("RIGHT", c.label, "LEFT", -3, 0) end
+    else
+      c.label:SetPoint("LEFT", bar, "TOPLEFT", lx, STAT_Y); c.label:Show()
+      c.value:SetPoint("LEFT", c.label, "RIGHT", 4, 0); c.value:Show()
+    end
     x = x + widths[i] + gap
   end
   for i = #items + 1, #stats do stats[i].dot:Hide(); stats[i].label:Hide(); stats[i].value:Hide() end
 end
+INFO.restats = function() lastStats = nil end
 local function hideStats()
   lastStats = nil
   for _, c in ipairs(stats) do c.dot:Hide(); c.label:Hide(); c.value:Hide() end
@@ -1318,24 +1332,205 @@ local function updateRep()
   layoutStats(items)
 end
 
+-- ---------- pet (kun hunter): loyalitet og pettets XP i en tynd linje under baren ----------
+-- Skjuler sig selv uden pet, og naar pettet er paa dit eget level (saa faar det ikke mere XP).
+-- a wing on the bar's right side, as tall as the bar: portrait with a mood dot, name and level, loyalty as
+-- six dots and its name; while the pet levels, its XP in percent and a slim gold line along the bottom
+INFO.petRow = CreateFrame("Frame", nil, bar)
+INFO.petRow:SetPoint("TOPLEFT", bar, "TOPRIGHT", 4, 0); INFO.petRow:SetSize(120, 60)
+INFO.petRow:Hide(); INFO.petRow:EnableMouse(true)
+-- the bar's own frame, cut in nine: its rounded ends stay as they are, the middle stretches to any width
+do
+  local CAP, TW, CW = 20, 920, 1024   -- CAP on screen; the art is twice as big (920 px for the 460 px bar)
+  local TC = CAP * 2
+  for _, part in ipairs({ "Top", "Mid", "Bottom" }) do
+    local tex = TEX .. "Bar" .. part
+    local l = INFO.petRow:CreateTexture(nil, "BACKGROUND"); l:SetTexture(tex); l:SetTexCoord(0, TC / CW, 0, 40 / 64)
+    local m = INFO.petRow:CreateTexture(nil, "BACKGROUND"); m:SetTexture(tex); m:SetTexCoord(TC / CW, (TW - TC) / CW, 0, 40 / 64)
+    local r = INFO.petRow:CreateTexture(nil, "BACKGROUND"); r:SetTexture(tex); r:SetTexCoord((TW - TC) / CW, TW / CW, 0, 40 / 64)
+    l:SetWidth(CAP); r:SetWidth(CAP)
+    if part == "Top" then
+      l:SetPoint("TOPLEFT"); r:SetPoint("TOPRIGHT"); l:SetHeight(20); r:SetHeight(20)
+    elseif part == "Bottom" then
+      l:SetPoint("BOTTOMLEFT"); r:SetPoint("BOTTOMRIGHT"); l:SetHeight(20); r:SetHeight(20)
+    else
+      l:SetPoint("TOPLEFT", 0, -20); l:SetPoint("BOTTOMLEFT", 0, 20); r:SetPoint("TOPRIGHT", 0, -20); r:SetPoint("BOTTOMRIGHT", 0, 20)
+    end
+    m:SetPoint("TOPLEFT", l, "TOPRIGHT"); m:SetPoint("BOTTOMRIGHT", r, "BOTTOMLEFT")
+  end
+end
+INFO.petIcon = INFO.petRow:CreateTexture(nil, "ARTWORK"); INFO.petIcon:SetSize(18, 18)
+if INFO.petRow.CreateMaskTexture then
+  local m = INFO.petRow:CreateMaskTexture()
+  if m then
+    m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    m:SetAllPoints(INFO.petIcon)
+    if INFO.petIcon.AddMaskTexture then INFO.petIcon:AddMaskTexture(m) end
+  end
+end
+INFO.petMood = INFO.petRow:CreateTexture(nil, "OVERLAY"); INFO.petMood:SetSize(6, 6); INFO.petMood:SetTexture(TEX .. "Dot"); noSnap(INFO.petMood)
+INFO.petMood:SetPoint("CENTER", INFO.petIcon, "BOTTOMRIGHT", -2, 2)
+INFO.petText = fs(INFO.petRow, F_BOLD, 11); INFO.petText:SetPoint("LEFT", INFO.petIcon, "RIGHT", 6, 0); INFO.petText:SetTextColor(0.91, 0.92, 0.94)
+INFO.petPct = fs(INFO.petRow, F_BOLD, 11); INFO.petPct:SetPoint("RIGHT", INFO.petIcon, "RIGHT", 0, 0); INFO.petPct:SetTextColor(1, 0.82, 0.29)
+INFO.petPips = {}
+for n = 1, 6 do
+  local d = INFO.petRow:CreateTexture(nil, "ARTWORK"); d:SetSize(5, 5); d:SetTexture(TEX .. "Dot"); noSnap(d)
+  INFO.petPips[n] = d
+end
+for n = 2, 6 do INFO.petPips[n]:SetPoint("LEFT", INFO.petPips[n - 1], "RIGHT", 3, 0) end
+INFO.petRank = fs(INFO.petRow, F_SEMI, 10); INFO.petRank:SetTextColor(0.55, 0.58, 0.64)
+INFO.petBg = INFO.petRow:CreateTexture(nil, "ARTWORK"); INFO.petBg:SetHeight(3); INFO.petBg:SetColorTexture(1, 1, 1, 0.06)
+INFO.petFill = INFO.petRow:CreateTexture(nil, "OVERLAY"); INFO.petFill:SetHeight(3); INFO.petFill:SetColorTexture(1, 0.82, 0.29, 0.9)
+INFO.petFill:SetPoint("LEFT", INFO.petBg, "LEFT")
+INFO.petInfo = function()
+  local function plain(v) return not (issecretvalue and issecretvalue(v)) end
+  local okC, _, class = pcall(UnitClass, "player")
+  if not okC or class ~= "HUNTER" then return nil end
+  local okE, has = pcall(UnitExists, "pet")
+  if not okE or has ~= true then
+    -- the pet is dismissed (or dead): the last we saw of it, greyed out, so the wing stays where it is
+    local last = DB.lastPet and DB.lastPet[UnitName("player") or "?"]
+    if type(last) ~= "table" then return nil end
+    local copy = {}
+    for k, v in pairs(last) do copy[k] = v end
+    copy.away = true
+    return copy
+  end
+  local info = {}
+  -- the old global, or where newer clients keep it (C_PetInfo); a text ("Loyalty Level 3 (Faithful)") or a number
+  local loyaltyFn = GetPetLoyalty or (C_PetInfo and C_PetInfo.GetPetLoyalty)
+  if loyaltyFn then
+    local ok, v = pcall(loyaltyFn)
+    if ok and plain(v) then
+      if type(v) == "number" and v > 0 then info.loyalty = v
+      elseif type(v) == "string" and v ~= "" then
+        info.loyaltyText = v
+        -- "Loyalty Level 3 (Submissive)", or the level's name alone ("Rebellious"): the six names in order
+        local NAMES = { rebellious = 1, unruly = 2, submissive = 3, dependable = 4, faithful = 5, ["best friend"] = 6 }
+        local low = v:lower()
+        info.loyalty = tonumber(v:match("(%d+)"))
+        if not info.loyalty then
+          for word, n in pairs(NAMES) do if low:find(word, 1, true) then info.loyalty = n end end
+        end
+      end
+    end
+  end
+  local xpFn = GetPetExperience or (C_PetInfo and C_PetInfo.GetPetExperience)
+  if xpFn then
+    local ok, cur, mx = pcall(xpFn)
+    if ok and plain(cur) and plain(mx) and type(cur) == "number" and type(mx) == "number" then info.xp, info.xpMax = cur, mx end
+  end
+  local okL, lvl = pcall(UnitLevel, "pet")
+  if okL and plain(lvl) and type(lvl) == "number" then info.level = lvl end
+  local okN, name = pcall(UnitName, "pet")
+  if okN and plain(name) and type(name) == "string" then info.name = name end
+  -- at your own level the pet gets no more XP, and at loyalty 6 (Best Friend) it is as loyal as it gets:
+  -- each part goes away when it is done, the row when both are
+  info.maxLevel = info.xpMax == 0 or (info.level ~= nil and info.level >= UnitLevel("player"))
+  info.maxLoyalty = info.loyalty ~= nil and info.loyalty >= 6
+  -- kept for when the pet is dismissed (per character). While it goes away the game can still say "a pet"
+  -- for a moment with nothing readable about it: such a half answer never replaces what we know
+  DB.lastPet = DB.lastPet or {}
+  local key = UnitName("player") or "?"
+  if info.name and (info.loyalty or info.loyaltyText) then
+    DB.lastPet[key] = { name = info.name, level = info.level, loyalty = info.loyalty, loyaltyText = info.loyaltyText,
+      xp = info.xp, xpMax = info.xpMax, maxLevel = info.maxLevel, maxLoyalty = info.maxLoyalty }
+  elseif type(DB.lastPet[key]) == "table" then
+    local copy = {}
+    for k, v in pairs(DB.lastPet[key]) do copy[k] = v end
+    copy.away = true
+    return copy
+  end
+  if info.maxLevel and (info.maxLoyalty or not (info.loyalty or info.loyaltyText)) then return nil end
+  return info
+end
+-- shows or hides the wing (h = the bar's height); the bar itself never changes size for it
+INFO.updatePet = function(h)
+  local info = DB.petBar ~= false and INFO.petInfo() or nil
+  local row = INFO.petRow
+  if not info or (info.maxLevel and (info.maxLoyalty or not (info.loyalty or info.loyaltyText))) then row:Hide(); return 0 end
+  row:SetAlpha(info.away and 0.55 or 1)
+  local frac = (not info.maxLevel and info.xpMax and info.xpMax > 0) and math.min(1, (info.xp or 0) / info.xpMax) or nil
+  local okP = not info.away and pcall(SetPortraitTexture, INFO.petIcon, "pet")
+  if not okP then INFO.petIcon:SetTexture("Interface\\Icons\\Ability_Hunter_BeastTaming") end
+  local mood
+  if GetPetHappiness then local okH, m = pcall(GetPetHappiness); if okH and type(m) == "number" then mood = m end end
+  local MOOD = { {0.85, 0.35, 0.3}, {1, 0.82, 0.29}, {0.36, 0.85, 0.5} }
+  if info.away then mood = nil end
+  if mood and MOOD[mood] then INFO.petMood:SetVertexColor(MOOD[mood][1], MOOD[mood][2], MOOD[mood][3]); INFO.petMood:Show() else INFO.petMood:Hide() end
+  INFO.petText:SetText((info.name or "Pet") .. (info.level and ("  |cff5c6270" .. info.level .. "|r") or ""))
+  INFO.petPct:SetText(frac and (math.floor(frac * 100) .. "%") or "")
+  -- loyalty: six dots, gold up to the pet's level, and the level's name beside them
+  local showLoyal = info.loyalty and not info.maxLoyalty
+  for n, d in ipairs(INFO.petPips) do
+    if showLoyal then
+      local on = n <= info.loyalty
+      d:SetVertexColor(on and 1 or 1, on and 0.82 or 1, on and 0.29 or 1); d:SetAlpha(on and 1 or 0.14); d:Show()
+    else d:Hide() end
+  end
+  local rankName = info.loyaltyText and (info.loyaltyText:match("%((.-)%)") or info.loyaltyText)
+  local second = (not info.maxLoyalty) and (rankName or "") or ""
+  if second == "" and frac then second = kfmt(info.xp or 0) .. " / " .. kfmt(info.xpMax) .. " XP" end
+  INFO.petRank:SetText(second)
+  -- places: the name line at the top, the loyalty line under it, the XP line at the bottom
+  local pad = 10
+  local line1 = h >= 56 and -9 or -6
+  local xpH = frac and 6 or 0
+  INFO.petIcon:ClearAllPoints(); INFO.petIcon:SetPoint("TOPLEFT", row, "TOPLEFT", pad, line1)
+  local y2 = math.floor((h + (-line1) + 18 - xpH) / 2) + 1
+  INFO.petPips[1]:ClearAllPoints(); INFO.petPips[1]:SetPoint("LEFT", row, "TOPLEFT", pad + 1, -y2)
+  INFO.petRank:ClearAllPoints()
+  if showLoyal then INFO.petRank:SetPoint("LEFT", INFO.petPips[6], "RIGHT", 6, 0)
+  else INFO.petRank:SetPoint("LEFT", row, "TOPLEFT", pad, -y2) end
+  -- as narrow as the text allows: the name line or the loyalty line, whichever is wider
+  local w1 = 18 + 6 + (INFO.petText:GetStringWidth() or 60) + (frac and ((INFO.petPct:GetStringWidth() or 24) + 8) or 0)
+  local w2 = (showLoyal and (6 * 5 + 5 * 3 + 6) or 0) + (INFO.petRank:GetStringWidth() or 0)
+  local w = math.floor(math.max(96, math.min(170, math.max(w1, w2) + pad * 2)))
+  row:SetSize(w, h)
+  INFO.petPct:ClearAllPoints(); INFO.petPct:SetPoint("RIGHT", row, "TOPRIGHT", -pad, line1 - 9)
+  INFO.petBg:ClearAllPoints(); INFO.petBg:SetPoint("BOTTOMLEFT", row, "BOTTOMLEFT", pad, 7); INFO.petBg:SetPoint("BOTTOMRIGHT", row, "BOTTOMRIGHT", -pad, 7)
+  INFO.petBg:SetShown(frac ~= nil)
+  INFO.petFill:SetWidth(math.max(0.01, (w - pad * 2) * (frac or 0)))
+  INFO.petFill:SetShown(frac ~= nil and frac > 0)
+  row:Show()
+  return 0
+end
+INFO.petRow:SetScript("OnEnter", function(self)
+  local info = INFO.petInfo()
+  if not info then return end
+  GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+  GameTooltip:AddLine(info.name or "Pet", 1, 0.82, 0.3)
+  if info.level then GameTooltip:AddLine(T("petLevel"):format(info.level), 0.85, 0.85, 0.85) end
+  if info.loyaltyText then GameTooltip:AddLine(info.loyaltyText, 0.85, 0.85, 0.85)
+  elseif info.loyalty then GameTooltip:AddLine(T("petLoyalty"):format(info.loyalty), 0.85, 0.85, 0.85) end
+  if info.xpMax and info.xpMax > 0 then
+    GameTooltip:AddDoubleLine(T("petXP"), commas(info.xp or 0) .. " / " .. commas(info.xpMax), 0.85, 0.85, 0.85, 1, 1, 1)
+    if info.level then GameTooltip:AddLine(T("petToNext"):format(commas(info.xpMax - (info.xp or 0)), info.level + 1), 0.6, 0.6, 0.6) end
+  end
+  GameTooltip:Show()
+end)
+INFO.petRow:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
 updateBar = function(r, head)
   if not DB.showBar then bar:Hide(); return end
   if UnitLevel("player") >= MAXLVL then
     if DB.repBar == false then bar:Hide(); return end
     if bar._scale ~= DB.barScale then bar._scale = DB.barScale; bar:SetScale(DB.barScale) end
     bar:Show()
-    barH = DB.showStats and 60 or 44
-    if bar._h ~= barH then bar._h = barH; bar:SetHeight(barH) end
     INFO.barWidth(((DB.goldBar or DB.goalBar) and type(GoldETA_API) == "table") and 560 or BW)
+    barH = DB.showStats and 60 or 44
+    barH = barH + INFO.updatePet(barH)
+    if bar._h ~= barH then bar._h = barH; bar:SetHeight(barH) end
     updateRep()
     INFO.goldOnBar()
     return
   end
   if bar._scale ~= DB.barScale then bar._scale = DB.barScale; bar:SetScale(DB.barScale) end
   bar:Show()
-  barH = DB.showStats and 60 or 44
-  if bar._h ~= barH then bar._h = barH; bar:SetHeight(barH) end
   INFO.barWidth(((DB.goldBar or DB.goalBar) and type(GoldETA_API) == "table") and 560 or BW)
+  barH = DB.showStats and 60 or 44
+  barH = barH + INFO.updatePet(barH)
+  if bar._h ~= barH then bar._h = barH; bar:SetHeight(barH) end
   local lvl, xp, mx = UnitLevel("player"), UnitXP("player"), UnitXPMax("player")
   if not mx or mx <= 0 then return end
   bLevel:SetText(T("level") .. " " .. lvl)
@@ -1475,7 +1670,7 @@ local function restRow(i)
   r.title = fs(r, F_BOLD, 11); r.title:SetPoint("LEFT", r.icon, "RIGHT", 6, 0); r.title:SetTextColor(0.91, 0.92, 0.94)
   r.pips = {}
   for k = 1, 3 do
-    local p = r:CreateTexture(nil, "ARTWORK"); p:SetSize(7, 7); p:SetTexture(TEX .. "Dot")
+    local p = r:CreateTexture(nil, "ARTWORK"); p:SetSize(7, 7); p:SetTexture(TEX .. "Dot"); noSnap(p)
     r.pips[k] = p
   end
   r.right = fs(r, F_BOLD, 11); r.right:SetPoint("RIGHT", -12, 0); r.right:SetJustifyH("RIGHT")
@@ -2038,6 +2233,7 @@ toggle(-198, "repBar", function() return DB.repBar ~= false end, function(v) DB.
 toggle(-226, "goldBar", function() return DB.goldBar == true end, function(v) DB.goldBar = v end)
 toggle(-254, "goalBar", function() return DB.goalBar == true end, function(v) DB.goalBar = v end)
 toggle(-282, "barAnim", function() return DB.barAnim ~= false end, function(v) DB.barAnim = v end)
+toggle(-310, "petBar", function() return DB.petBar ~= false end, function(v) DB.petBar = v end)
 
 -- fane 3: spilletid, quests og rested
 host = pages[3]
@@ -2063,10 +2259,10 @@ infoLine:SetColorTexture(1, 1, 1, 0); infoLine:Hide()  -- ingen streg over info-
 local infoText = fs(S, F_SEMI, 11); infoText:SetPoint("TOPLEFT", 18, -390); infoText:SetTextColor(0.55, 0.58, 0.64)
 label(infoText, "standalone")
 local fxbDot = S:CreateTexture(nil, "ARTWORK")
-fxbDot:SetSize(7, 7); fxbDot:SetPoint("TOPLEFT", 19, -410); fxbDot:SetTexture(TEX .. "Dot")
+fxbDot:SetSize(7, 7); fxbDot:SetPoint("TOPLEFT", 19, -410); fxbDot:SetTexture(TEX .. "Dot"); noSnap(fxbDot)
 local fxbText = fs(S, F_SEMI, 11); fxbText:SetPoint("TOPLEFT", 32, -408)
 local goldDot = S:CreateTexture(nil, "ARTWORK")
-goldDot:SetSize(7, 7); goldDot:SetPoint("TOPLEFT", 19, -426); goldDot:SetTexture(TEX .. "Dot")
+goldDot:SetSize(7, 7); goldDot:SetPoint("TOPLEFT", 19, -426); goldDot:SetTexture(TEX .. "Dot"); noSnap(goldDot)
 local goldText = fs(S, F_SEMI, 11); goldText:SetPoint("TOPLEFT", 32, -424)
 
 -- knapper i bunden
@@ -2225,6 +2421,14 @@ f:RegisterEvent("PLAYER_REGEN_ENABLED")
 f:RegisterEvent("PLAYER_DEAD")
 f:RegisterEvent("QUEST_TURNED_IN")
 f:RegisterEvent("CHAT_MSG_COMBAT_XP_GAIN")
+-- hunter: the pet's XP and loyalty, and the pet coming or going (the bar redraws; LevelETA's own frame)
+do
+  local pf = CreateFrame("Frame")
+  for _, ev in ipairs({"UNIT_PET", "UNIT_PET_EXPERIENCE", "PET_UI_UPDATE", "UNIT_HAPPINESS"}) do pcall(pf.RegisterEvent, pf, ev) end
+  pf:SetScript("OnEvent", function()
+    if DB and INFO.r and updateBar then updateBar(INFO.r, headStart(INFO.r)) end
+  end)
+end
 -- XP fra et kill staar i chatten: "<mob> dies, you gain N experience." (bygget af spillets egen tekst)
 local killPattern
 local function killXP(msg)
@@ -2272,6 +2476,8 @@ f:SetScript("OnEvent", function(self, event, a1, a2, ...)
   elseif event == "TAXIMAP_OPENED" or event == "TAXIMAP_CLOSED" then
     goldTrack("taxi", event == "TAXIMAP_OPENED")
   elseif event == "PLAYER_ENTERING_WORLD" then
+    -- text widths read before the fonts load are wrong: lay the numbers under the bar out again then
+    for _, d in ipairs({ 2, 6 }) do C_Timer.After(d, function() INFO.restats(); if INFO.r and updateBar then updateBar(INFO.r, headStart(INFO.r)) end end) end
     goldTrack("world")
     if a1 or not DB.sess then DB.sess = {start = time(), xp = 0, kills = 0, quests = 0, levels = 0} end  -- ny login
     INFO.repTrack()
